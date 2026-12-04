@@ -47,7 +47,8 @@ class RunAgent extends Command
             $start = microtime(true);
 
             try {
-                $result = $panel->send($report->build());
+                $result = $panel->send($data = $report->build());
+                $result['sent'] && $report->delivered($data);
                 $this->line(now()->format('H:i:s').' '.($result['sent'] ? 'sent ('.($result['state'] ?? '?').')' : 'failed: '.$result['error']));
             } catch (Throwable $error) {
                 $this->line(now()->format('H:i:s').' failed to build the report: '.class_basename($error));

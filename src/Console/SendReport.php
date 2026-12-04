@@ -29,6 +29,13 @@ class SendReport extends Command
                 $data['checks'],
             ));
 
+            if (isset($data['metrics'])) {
+                $this->table(['Metric', 'Type', 'Tags', 'Minutes with data'], array_map(
+                    fn (array $series): array => [$series['name'], $series['type'], http_build_query($series['tags'], '', ', '), count($series['points'])],
+                    $data['metrics']['series'],
+                ));
+            }
+
             return self::SUCCESS;
         }
 
@@ -39,6 +46,10 @@ class SendReport extends Command
         }
 
         $result = $panel->send($data);
+
+        if ($result['sent']) {
+            $report->delivered($data);
+        }
 
         if ($this->option('scheduled')) {
             return self::SUCCESS;

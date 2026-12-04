@@ -14,6 +14,9 @@ use Throwable;
  */
 class PanelClient
 {
+    /** Default URL of the legacy panel (sxs_ keys). */
+    public const LEGACY_URL = 'https://sixtec.com.br/monitor/health';
+
     public function configured(): bool
     {
         return filled(config('sixtec-monitor.url')) && filled(config('sixtec-monitor.key'));

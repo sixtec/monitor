@@ -2,10 +2,10 @@
 
 namespace Sixtec\Monitor\Probes;
 
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage as StorageFacade;
 use Illuminate\Support\Str;
 use Sixtec\Monitor\Contracts\Probe;
+use Sixtec\Monitor\Monitor;
 use Sixtec\Monitor\Result;
 use Sixtec\Monitor\Status;
 use Throwable;
@@ -23,7 +23,7 @@ class Storage implements Probe
         $minutes = max(1, (int) config('sixtec-monitor.storage.every_minutes'));
 
         try {
-            $outcome = Cache::remember("sixtec-monitor:storage:{$disk}", now()->addMinutes($minutes), fn (): array => $this->test($disk));
+            $outcome = Monitor::cache()->remember("sixtec-monitor:storage:{$disk}", now()->addMinutes($minutes), fn (): array => $this->test($disk));
         } catch (Throwable) {
             // Cache down: test the disk directly instead of reporting the
             // cache outage twice. The Cache probe already reports it.

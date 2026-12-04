@@ -27,6 +27,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sixtec Monitor account
+    |--------------------------------------------------------------------------
+    |
+    | Where `sixtec:monitor:install` creates the account or logs in ("Create
+    | account", "Log in with my account"). The install then writes
+    | SIXTEC_MONITOR_URL pointing to this panel. Keys from this panel start
+    | with smk_; sxs_ keys belong to the legacy panel at sixtec.com.br.
+    |
+    */
+
+    'panel' => env('SIXTEC_MONITOR_PANEL', 'https://monitor.sixtec.com.br'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Mode
     |--------------------------------------------------------------------------
     |
@@ -57,6 +71,49 @@ return [
     | tries the REVISION file at the app root, then .git.
     */
     'version' => env('SIXTEC_MONITOR_VERSION'),
+
+    /*
+    | Cache store for the package's own state: business metrics, scheduled
+    | task runs and the scheduler heartbeat. Null = the app's default store.
+    | It must be shared by every process (Redis, database, Memcached, file);
+    | the `array` store forgets everything when the process ends.
+    */
+    'store' => env('SIXTEC_MONITOR_CACHE_STORE'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Business metrics
+    |--------------------------------------------------------------------------
+    |
+    | Monitor::increment(), gauge(), timing() and measure(), recorded one
+    | bucket per minute and sent with the report. `max_series` caps the
+    | name + tags combinations (a user id as a tag would explode it); new
+    | series past the cap are ignored. `window_minutes` is how far back a
+    | report goes when pushes were failing.
+    |
+    */
+
+    'metrics' => [
+        'enabled' => env('SIXTEC_MONITOR_METRICS', true),
+        'max_series' => 100,
+        'window_minutes' => 60,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Scheduled tasks
+    |--------------------------------------------------------------------------
+    |
+    | Tasks marked ->monitored() become components: critical when their last
+    | due run did not start, or failed. `grace_minutes` is how late a run may
+    | start before it counts as missed — never less than the scheduler's own
+    | interval plus one minute. Per task: ->monitored(graceMinutes: 30).
+    |
+    */
+
+    'tasks' => [
+        'grace_minutes' => 5,
+    ],
 
     /*
     |--------------------------------------------------------------------------

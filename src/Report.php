@@ -4,6 +4,7 @@ namespace Sixtec\Monitor;
 
 use Illuminate\Support\Str;
 use Sixtec\Monitor\Contracts\Probe;
+use Sixtec\Monitor\Probes\ScheduledTasks;
 use Sixtec\Monitor\Probes\Server;
 use Sixtec\Monitor\Server\ServerCollector;
 use Throwable;
@@ -11,7 +12,13 @@ use Throwable;
 /**
  * Runs the probes and builds the `sixtec.health/1` report — what the monitor
  * panel reads: overall status (the worst component), the component list, the
- * deploy version and, on a VPS, the server metrics.
+ * deploy version, the business metrics recorded through the `Monitor` facade
+ * and, on a VPS, the server metrics.
+ *
+ * The components come from the configured probes, then the app's closure
+ * checks (`Monitor::check()`) and its watched scheduled tasks
+ * (`->monitored()`). `metrics` is optional within the contract: a panel that
+ * does not read it ignores it.
  *
  * A probe that throws becomes a critical component with a generic message:
  * the exception text may carry a host, a user or a path, and the report
@@ -21,9 +28,9 @@ class Report
 {
     public const CONTRACT = 'sixtec.health/1';
 
-    public const AGENT_VERSION = '1.0.0';
+    public const AGENT_VERSION = '1.1.0';
 
-    public function __construct(private ServerCollector $collector) {}
+    public function __construct(private ServerCollector $collector, private Monitor $monitor) {}
 
     /**
      * @return array<string, mixed>
@@ -37,6 +44,8 @@ class Report
         foreach ([...(array) config('sixtec-monitor.probes'), ...(array) config('sixtec-monitor.extra_probes')] as $class) {
             $results = [...$results, ...$this->run($class)];
         }
+
+        $results = [...$results, ...$this->monitor->runChecks(), ...$this->run(ScheduledTasks::class)];
 
         $worst = array_reduce(
             $results,
@@ -60,11 +69,42 @@ class Report
             'checks' => array_map(fn (Result $result): array => $result->toArray(), $results),
         ];
 
+        if (($metrics = $this->metrics()) !== null) {
+            $report['metrics'] = $metrics;
+        }
+
         if (Server::enabled() && $this->collector->available()) {
             $report['server'] = $this->collector->read((array) config('sixtec-monitor.server.services'));
         }
 
         return $report;
+    }
+
+    /**
+     * The panel accepted the report: the metric minutes it carried are not
+     * sent again. Call only after a successful push.
+     *
+     * @param  array<string, mixed>  $report
+     */
+    public function delivered(array $report): void
+    {
+        if (is_string($report['metrics']['to'] ?? null)) {
+            $this->monitor->metrics()->delivered($report['metrics']['to']);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function metrics(): ?array
+    {
+        try {
+            return $this->monitor->metrics()->collect();
+        } catch (Throwable) {
+            // Metrics unreadable (cache down): the components still go, and
+            // the minutes stay for the next report.
+            return null;
+        }
     }
 
     /**

@@ -2,8 +2,8 @@
 
 namespace Sixtec\Monitor\Probes;
 
-use Illuminate\Support\Facades\Cache;
 use Sixtec\Monitor\Contracts\Probe;
+use Sixtec\Monitor\Monitor;
 use Sixtec\Monitor\MonitorServiceProvider;
 use Sixtec\Monitor\Result;
 use Throwable;
@@ -18,7 +18,7 @@ class Scheduler implements Probe
     public function check(): iterable
     {
         try {
-            $heartbeat = Cache::get(MonitorServiceProvider::HEARTBEAT_KEY);
+            $heartbeat = Monitor::cache()->get(MonitorServiceProvider::HEARTBEAT_KEY);
         } catch (Throwable) {
             // The heartbeat lives in the cache: with the cache down it cannot
             // be read, which says nothing about the scheduler itself. The
