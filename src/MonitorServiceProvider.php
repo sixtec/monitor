@@ -6,6 +6,7 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\ServiceProvider;
 use Sixtec\Monitor\Console\InstallAgent;
+use Sixtec\Monitor\Console\InstallSkills;
 use Sixtec\Monitor\Console\RunAgent;
 use Sixtec\Monitor\Console\SendReport;
 use Sixtec\Monitor\Server\ServerCollector;
@@ -47,7 +48,7 @@ class MonitorServiceProvider extends ServiceProvider
             return;
         }
 
-        $this->commands([SendReport::class, RunAgent::class, InstallAgent::class]);
+        $this->commands([SendReport::class, RunAgent::class, InstallAgent::class, InstallSkills::class]);
 
         $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
             if (blank(config('sixtec-monitor.key'))) {

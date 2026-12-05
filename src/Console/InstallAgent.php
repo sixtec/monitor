@@ -116,6 +116,11 @@ class InstallAgent extends Command
             $this->warn('Config is cached: run php artisan config:cache so the app reads the new key.');
         }
 
+        // On a developer's machine, not on the server: the skill is committed to the repository.
+        if (app()->isLocal()) {
+            $this->line('Using Claude Code, Codex or Antigravity? php artisan sixtec:monitor:skills teaches them how to use the monitor.');
+        }
+
         return self::SUCCESS;
     }
 

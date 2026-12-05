@@ -108,6 +108,28 @@ scheduler heartbeat and runs the tasks marked with `->monitored()`.
 | `sixtec:monitor:install` | `--key=` `--mode=service\|scheduler` `--cron-minutes=1` `--skip-test` | Creates the account or logs in (or takes `--key`), sends a test report, writes `.env`, installs the service or explains the scheduler setup. |
 | `sixtec:monitor:send` | `--show` `--scheduled` | One push. `--show` prints the checks and metric series without sending; `--scheduled` is silent and always exits 0 (what the scheduler runs). |
 | `sixtec:monitor:agent` | `--max-time=` `--times=` | The service loop (what systemd runs). Logs one line per push: `14:02:00 sent (ok)`. |
+| `sixtec:monitor:skills` | `--claude` `--codex` `--antigravity` `--all` `--force` | Installs the skill for AI coding tools (see below). Run it on your machine, not on the server. |
+
+## AI coding tools
+
+The package ships a `sixtec-monitor` skill that teaches Claude Code, Codex and
+Antigravity how to use the agent: when to write a check, a probe, a metric or
+`->monitored()`, metric naming and tag rules, what never to put in messages,
+and how to verify with `sixtec:monitor:send --show`.
+
+```bash
+php artisan sixtec:monitor:skills              # the tools the project already uses, or asks
+php artisan sixtec:monitor:skills --claude     # .claude/skills/sixtec-monitor/
+php artisan sixtec:monitor:skills --codex      # .agents/skills/sixtec-monitor/ (Antigravity reads it too)
+php artisan sixtec:monitor:skills --all --force
+```
+
+Commit the skill so the whole team gets it, and run the command again after
+updating the package (an edited copy is only replaced with `--force`).
+
+With [Laravel Boost](https://laravel.com/docs/boost) there is nothing to run:
+the package ships the skill and a short guideline in `resources/boost/`, which
+`boost:install` and `boost:update` pick up.
 
 ## Configuration
 
