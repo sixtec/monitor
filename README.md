@@ -336,7 +336,7 @@ Each one becomes a component:
   "system": "Lawify",
   "environment": "production",
   "checked_at": "2026-09-26T11:02:13-03:00",
-  "version": { "commit": "a1b2c3d", "agent": "1.1.2", "laravel": "13.9.0", "php": "8.4.25", "mode": "service" },
+  "version": { "commit": "a1b2c3d", "agent": "1.2.0", "laravel": "13.9.0", "php": "8.4.25", "mode": "service" },
   "checks": [
     { "key": "database", "label": "Database", "status": "ok", "message": "SELECT 1 in 3 ms", "latency_ms": 3, "metrics": {} },
     { "key": "queues", "label": "Queues", "status": "warning", "message": "default: 640 · waiting 6 min", "latency_ms": null, "metrics": { "pending": 640, "wait_seconds": 372 } },

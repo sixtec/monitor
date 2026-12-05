@@ -30,10 +30,10 @@ class Report
     public const CONTRACT = 'sixtec.health/1';
 
     /** Fallback when Composer does not know the installed version (a dev checkout). */
-    public const AGENT_VERSION = '1.1.2';
+    public const AGENT_VERSION = '1.2.0';
 
     /**
-     * The installed version of this package ("1.1.2" for the tag v1.1.2), so
+     * The installed version of this package ("1.2.0" for the tag v1.2.0), so
      * the panel and the User-Agent never drift from the release.
      */
     public static function agentVersion(): string
