@@ -247,11 +247,14 @@ Each one becomes a component:
       { "name": "pix.received", "type": "counter", "tags": { "bank": "itau" }, "points": [] }
     ]
   },
-  "server": { "os": "Ubuntu 24.04 LTS", "cores": 2, "cpu_percent": 12.5, "load": [0.5, 0.4, 0.3], "memory_total_bytes": 4096000000, "memory_used_bytes": 2100000000, "disk_total_bytes": 80000000000, "disk_used_bytes": 31000000000, "services": [{ "name": "nginx", "state": "active" }] }
+  "server": { "machine_id": "9f2c…e71a", "hostname": "vps-01", "os": "Ubuntu 24.04 LTS", "cores": 2, "cpu_percent": 12.5, "load": [0.5, 0.4, 0.3], "memory_total_bytes": 4096000000, "memory_used_bytes": 2100000000, "disk_total_bytes": 80000000000, "disk_used_bytes": 31000000000, "services": [{ "name": "nginx", "state": "active" }] }
 }
 ```
 
-`server` is only sent when server metrics are enabled. `metrics` is only sent
+`server` is only sent when server metrics are enabled. `machine_id` lets the
+panel see that several apps run on the same server: it is an HMAC-SHA256 of
+systemd's `/etc/machine-id` (never the raw id), or of the hostname when there
+is none. `metrics` is only sent
 when the app records any; it covers the closed minutes in `[from, to)`, and a
 series with no point there had nothing in those minutes (a counter at zero).
 Both are optional within `sixtec.health/1`: a panel that does not read them

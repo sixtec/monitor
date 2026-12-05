@@ -36,11 +36,13 @@ class ServerCollector
 
     /**
      * @param  list<string>  $services
-     * @return array{os: ?string, cores: int, uptime_seconds: ?int, cpu_percent: ?float, load: list<float>, memory_total_bytes: int, memory_used_bytes: int, swap_total_bytes: int, swap_used_bytes: int, disk_total_bytes: int, disk_used_bytes: int, services: list<array{name: string, state: string}>}
+     * @return array{machine_id: string, hostname: string, os: ?string, cores: int, uptime_seconds: ?int, cpu_percent: ?float, load: list<float>, memory_total_bytes: int, memory_used_bytes: int, swap_total_bytes: int, swap_used_bytes: int, disk_total_bytes: int, disk_used_bytes: int, services: list<array{name: string, state: string}>}
      */
     public function read(array $services = []): array
     {
         return $this->reading ??= [
+            'machine_id' => $this->machineId(),
+            'hostname' => $this->hostname(),
             'os' => $this->operatingSystem(),
             'cores' => $this->cores(),
             'uptime_seconds' => $this->uptime(),
@@ -50,6 +52,32 @@ class ServerCollector
             ...$this->disk(),
             'services' => $this->services($services),
         ];
+    }
+
+    /**
+     * Identifies the machine, so the panel sees that several apps share one
+     * server. systemd's machine-id, never sent as is: the man page asks for a
+     * keyed hash, so the value cannot be matched with other software. Without
+     * it (containers, other systems), a hash of the hostname.
+     */
+    private function machineId(): string
+    {
+        foreach (['etc/machine-id', 'var/lib/dbus/machine-id'] as $file) {
+            $id = trim((string) @file_get_contents($this->path($file)));
+
+            if ($id !== '') {
+                return hash_hmac('sha256', $id, 'sixtec-monitor');
+            }
+        }
+
+        return hash_hmac('sha256', 'hostname:'.$this->hostname(), 'sixtec-monitor');
+    }
+
+    private function hostname(): string
+    {
+        $name = trim((string) @file_get_contents($this->path('etc/hostname')));
+
+        return $name !== '' ? $name : (gethostname() ?: 'unknown');
     }
 
     private function cpu(): ?float

@@ -33,6 +33,8 @@ class ServerTest extends TestCase
         file_put_contents($this->root.'/proc/loadavg', "0.50 0.40 0.30 1/200 12345\n");
         file_put_contents($this->root.'/proc/cpuinfo', "processor\t: 0\nmodel name\t: x\n\nprocessor\t: 1\nmodel name\t: x\n");
         file_put_contents($this->root.'/proc/uptime', "86400.00 170000.00\n");
+        file_put_contents($this->root.'/etc/hostname', "vps-01\n");
+        file_put_contents($this->root.'/etc/machine-id', "4c4c4544004d3510804ab9c04f4a3732\n");
         file_put_contents($this->root.'/etc/os-release', "NAME=\"Ubuntu\"\nPRETTY_NAME=\"Ubuntu 24.04 LTS\"\n");
 
         $this->app->singleton(ServerCollector::class, fn (): ServerCollector => new ServerCollector($this->root, 0));
@@ -99,5 +101,31 @@ class ServerTest extends TestCase
 
         $this->assertSame([], $report['server']['services']);
         $this->assertContains('memory', array_column($report['checks'], 'key'));
+    }
+
+    public function test_the_machine_is_identified_without_sending_the_raw_machine_id(): void
+    {
+        config(['sixtec-monitor.mode' => 'service']);
+
+        $server = app(Report::class)->build()['server'];
+
+        $this->assertSame('vps-01', $server['hostname']);
+        $this->assertSame(hash_hmac('sha256', '4c4c4544004d3510804ab9c04f4a3732', 'sixtec-monitor'), $server['machine_id']);
+        $this->assertStringNotContainsString('4c4c4544', json_encode($server));
+    }
+
+    public function test_without_a_machine_id_the_hostname_identifies_the_machine(): void
+    {
+        unlink($this->root.'/etc/machine-id');
+        mkdir($this->root.'/var/lib/dbus', 0777, true);
+
+        $this->assertSame(
+            hash_hmac('sha256', 'hostname:vps-01', 'sixtec-monitor'),
+            (new ServerCollector($this->root, 0))->read()['machine_id'],
+        );
+
+        file_put_contents($this->root.'/var/lib/dbus/machine-id', "abc\n");
+
+        $this->assertSame(hash_hmac('sha256', 'abc', 'sixtec-monitor'), (new ServerCollector($this->root, 0))->read()['machine_id']);
     }
 }
