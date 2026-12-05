@@ -15,9 +15,13 @@ return [
     | Monitor panel
     |--------------------------------------------------------------------------
     |
-    | Where the report goes, and the monitor's push key, generated in the panel
-    | (Operação › Monitores › the system › "Como o agente envia"). Without a
-    | key, the agent sends nothing.
+    | Where the report goes, and the environment's push key (smk_…), shown in
+    | the panel when the environment is created or a new key is generated
+    | (the environment › Configurações › "Gerar nova chave"). Without a key,
+    | the agent sends nothing.
+    |
+    | Keys starting with sxs_ belong to the legacy panel at sixtec.com.br
+    | (Operação › Monitores › the system › "Como o agente envia").
     |
     */
 
@@ -145,7 +149,7 @@ return [
     'queues' => [
         // Queue connection (default: queue.default) and the watched queues.
         'connection' => env('SIXTEC_MONITOR_QUEUE_CONNECTION'),
-        'names' => array_values(array_filter(explode(',', (string) env('SIXTEC_MONITOR_QUEUES', 'default')))),
+        'names' => array_values(array_filter(array_map('trim', explode(',', (string) env('SIXTEC_MONITOR_QUEUES', 'default'))))),
         'pending' => ['warning' => 500, 'critical' => 2000],
         // Age of the oldest waiting job, in seconds (database queue).
         'wait_seconds' => ['warning' => 300, 'critical' => 900],

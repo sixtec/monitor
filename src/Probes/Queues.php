@@ -30,7 +30,9 @@ class Queues implements Probe
         $pending = [];
         $wait = null;
 
-        foreach ((array) $config['names'] as $queue) {
+        // "default, emails" (with a space) still means the "emails" queue, even
+        // with a config file published before names were trimmed.
+        foreach (array_filter(array_map(fn ($name) => trim((string) $name), (array) $config['names'])) as $queue) {
             $pending[$queue] = Queue::connection($connection)->size($queue);
         }
 

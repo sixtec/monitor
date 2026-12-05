@@ -60,6 +60,22 @@ class ReportTest extends TestCase
         $this->assertSame('1 job failed in the last hour', $components['failed_jobs']['message']);
     }
 
+    public function test_queue_names_with_spaces_after_the_comma_still_count(): void
+    {
+        config(['sixtec-monitor.queues.names' => ['default', ' emails ', '']]);
+        DB::table('jobs')->insert(['queue' => 'emails', 'payload' => '{}', 'attempts' => 0, 'available_at' => now()->getTimestamp(), 'created_at' => now()->getTimestamp()]);
+
+        $this->assertSame('default: 0, emails: 1', $this->components()['queues']['message']);
+    }
+
+    public function test_reports_the_agent_version(): void
+    {
+        $version = app(Report::class)->build()['version']['agent'];
+
+        $this->assertMatchesRegularExpression('/^\d+\.\d+\.\d+/', $version);
+        $this->assertSame(Report::agentVersion(), $version);
+    }
+
     public function test_sync_queue_is_skipped(): void
     {
         config(['queue.default' => 'sync', 'queue.connections.sync' => ['driver' => 'sync']]);

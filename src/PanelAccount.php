@@ -88,7 +88,7 @@ class PanelAccount
     {
         try {
             $response = Http::acceptJson()
-                ->withUserAgent('sixtec-monitor/'.Report::AGENT_VERSION)
+                ->withUserAgent('sixtec-monitor/'.Report::agentVersion())
                 ->connectTimeout(5)
                 ->timeout(15)
                 ->{$method}($this->base().'/api/v1'.$path, $data);

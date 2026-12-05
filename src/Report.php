@@ -2,6 +2,7 @@
 
 namespace Sixtec\Monitor;
 
+use Composer\InstalledVersions;
 use Illuminate\Support\Str;
 use Sixtec\Monitor\Contracts\Probe;
 use Sixtec\Monitor\Probes\ScheduledTasks;
@@ -28,7 +29,29 @@ class Report
 {
     public const CONTRACT = 'sixtec.health/1';
 
-    public const AGENT_VERSION = '1.1.0';
+    /** Fallback when Composer does not know the installed version (a dev checkout). */
+    public const AGENT_VERSION = '1.1.2';
+
+    /**
+     * The installed version of this package ("1.1.2" for the tag v1.1.2), so
+     * the panel and the User-Agent never drift from the release.
+     */
+    public static function agentVersion(): string
+    {
+        try {
+            if (class_exists(InstalledVersions::class) && InstalledVersions::isInstalled('sixtec/monitor')) {
+                $version = ltrim((string) InstalledVersions::getPrettyVersion('sixtec/monitor'), 'v');
+
+                if (preg_match('/^\d+\.\d+\.\d+/', $version) === 1) {
+                    return $version;
+                }
+            }
+        } catch (Throwable) {
+            // Fall back below.
+        }
+
+        return self::AGENT_VERSION;
+    }
 
     public function __construct(private ServerCollector $collector, private Monitor $monitor) {}
 
@@ -61,7 +84,7 @@ class Report
             'checked_at' => now()->toIso8601String(),
             'version' => array_filter([
                 'commit' => $this->commit(),
-                'agent' => self::AGENT_VERSION,
+                'agent' => self::agentVersion(),
                 'laravel' => app()->version(),
                 'php' => PHP_VERSION,
                 'mode' => (string) config('sixtec-monitor.mode'),

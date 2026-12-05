@@ -45,6 +45,27 @@ class SendTest extends TestCase
         Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => ! str_contains($message.json_encode($context), 'sxs_test-key'));
     }
 
+    public function test_rejected_new_panel_key_points_to_the_environment_key(): void
+    {
+        config(['sixtec-monitor.key' => 'smk_test-key']);
+        Http::fake(['panel.test/*' => Http::response(['error' => 'Chave de envio inválida.'], 404)]);
+
+        $this->artisan('sixtec:monitor:send')
+            ->expectsOutputToContain("matches the environment's key in the panel")
+            ->doesntExpectOutputToContain('Agente por cron')
+            ->assertFailed();
+    }
+
+    public function test_too_many_pushes_and_too_large_reports_are_explained(): void
+    {
+        Http::fakeSequence('panel.test/*')
+            ->push(['message' => 'Too Many Attempts.'], 429)
+            ->push(['error' => 'O relatório passou de 512 KB.'], 413);
+
+        $this->artisan('sixtec:monitor:send')->expectsOutputToContain('Too many pushes for this key')->assertFailed();
+        $this->artisan('sixtec:monitor:send')->expectsOutputToContain('The report is too large: O relatório passou de 512 KB.')->assertFailed();
+    }
+
     public function test_panel_down_does_not_throw(): void
     {
         Http::fake(fn () => throw new ConnectionException('cURL error 28'));

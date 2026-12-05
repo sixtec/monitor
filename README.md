@@ -13,7 +13,19 @@ monitor panel.
 The panel shows each component, alerts the team on critical, and marks the
 system as **"no signal"** when reports stop arriving — silence is a signal too.
 
-Laravel 11, 12 and 13 · PHP 8.2+.
+📖 **Full documentation (Portuguese): [monitor.sixtec.com.br/docs](https://monitor.sixtec.com.br/docs)**
+— install, every probe and threshold, metrics, alert channels, webhooks, the
+status page and troubleshooting.
+
+## Requirements
+
+- PHP 8.2+ with Laravel 11 or 12; PHP 8.3+ with Laravel 13.
+- Server metrics (CPU, memory, disk, systemd services) need Linux; the service
+  mode needs systemd. Everything else runs anywhere.
+- Optional: the `pcntl` extension, so the service finishes the push in
+  progress on `SIGTERM`.
+- A shared cache store (Redis, Memcached or database) for exact business
+  metrics and scheduled-task tracking.
 
 ## Install
 
@@ -29,17 +41,34 @@ reporting. Without `--key`, it asks:
 | --- | --- | --- |
 | **Create account** | first install | Name, work e-mail, company and the panel address (`monitor.sixtec.com.br/acme`), then a 6-digit code sent by e-mail. You leave with the organization, this application (`APP_NAME`), this environment (`APP_ENV`) and the key ready, plus a link to set your password. |
 | **Log in with my account** | a new app or environment of an existing organization | The terminal shows a code; an owner or admin approves it at `monitor.sixtec.com.br/ativar`, choosing the organization and the application. |
-| **I already have a push key** | keys generated in the panel | Paste it (`smk_…`). |
+| **I already have a push key** | keys generated in the panel | Paste it (`smk_…`, hidden input). |
 
-Either way `install` writes `SIXTEC_MONITOR_KEY` and `SIXTEC_MONITOR_URL` to
-`.env`. Accounts are only created in an interactive terminal: in a pipeline,
-pass `--key`.
+If `SIXTEC_MONITOR_KEY` is already set, `install` reuses it and skips the
+question. Creating an account also asks you to accept the
+[Terms](https://monitor.sixtec.com.br/termos) and the
+[Privacy Policy](https://monitor.sixtec.com.br/privacidade); nothing is sent if
+you decline. Accounts are only created in an interactive terminal: in a
+pipeline, pass `--key`.
+
+Before touching `.env`, `install` prints the report and sends a test push. If
+the panel rejects it, the command fails and **`.env` is left unchanged**. On
+success it writes:
+
+| Variable | When |
+| --- | --- |
+| `SIXTEC_MONITOR_KEY` | always |
+| `SIXTEC_MONITOR_MODE` | always |
+| `SIXTEC_MONITOR_URL` | after creating an account or logging in, or for an `smk_` key while the URL is still the legacy default |
+| `SIXTEC_MONITOR_SCHEDULER_MINUTES` | scheduler mode with `--cron-minutes` above 1 |
+
+Existing lines are replaced, not duplicated. If the config is cached, run
+`php artisan config:cache` afterwards.
 
 Then:
 
 | Where | What `install` does | Interval |
 | --- | --- | --- |
-| **VPS with systemd** | Generates the `sixtec-monitor-<app>` service. As root it installs and starts it; otherwise it writes the unit to `storage/app/sixtec-monitor/` and prints the three `sudo` commands. | every minute |
+| **VPS with systemd** | Generates the `sixtec-monitor-<app>` service (`<app>` is the slug of `APP_NAME`). As root it installs and starts it; otherwise it writes the unit to `storage/app/sixtec-monitor/` and prints the three `sudo` commands. | every minute |
 | **Shared hosting** (no systemd) | Uses the app's own scheduler, which cron already runs. Nothing to install on the system. | the cron's |
 
 ```bash
@@ -60,7 +89,8 @@ journalctl -u sixtec-monitor-lawify -f
 ```
 
 It runs `php artisan sixtec:monitor:agent` as the owner of the app directory,
-sends every `SIXTEC_MONITOR_INTERVAL` seconds and exits after
+sends right away and then every `SIXTEC_MONITOR_INTERVAL` seconds (minimum 10)
+and exits after
 `SIXTEC_MONITOR_MAX_TIME` (1 hour) — systemd (`Restart=always`) starts it
 again with clean memory and fresh config, like `queue:work --max-time`. A
 `SIGTERM` (deploy, `systemctl stop`) finishes the push in progress first.
@@ -68,13 +98,16 @@ again with clean memory and fresh config, like `queue:work --max-time`. A
 After a deploy that changes `.env` or the package version, restart it:
 `sudo systemctl restart sixtec-monitor-<app>`.
 
+Keep Laravel's cron (`schedule:run`) on in service mode too: it writes the
+scheduler heartbeat and runs the tasks marked with `->monitored()`.
+
 ## Commands
 
-| Command | |
-| --- | --- |
-| `sixtec:monitor:install` | Creates the account or logs in (or takes `--key`), writes key, URL and mode to `.env`, sends a test report, installs the service or explains the scheduler setup. |
-| `sixtec:monitor:send` | One push. `--show` prints the report without sending. |
-| `sixtec:monitor:agent` | The service loop (what systemd runs). |
+| Command | Options | |
+| --- | --- | --- |
+| `sixtec:monitor:install` | `--key=` `--mode=service\|scheduler` `--cron-minutes=1` `--skip-test` | Creates the account or logs in (or takes `--key`), sends a test report, writes `.env`, installs the service or explains the scheduler setup. |
+| `sixtec:monitor:send` | `--show` `--scheduled` | One push. `--show` prints the checks and metric series without sending; `--scheduled` is silent and always exits 0 (what the scheduler runs). |
+| `sixtec:monitor:agent` | `--max-time=` `--times=` | The service loop (what systemd runs). Logs one line per push: `14:02:00 sent (ok)`. |
 
 ## Configuration
 
@@ -86,14 +119,14 @@ Everything has a sensible default; the `.env` usually only needs the key.
 | `SIXTEC_MONITOR_URL` | `https://sixtec.com.br/monitor/health` | Where reports go. `install` writes the Sixtec Monitor panel's (`…/api/v1/health`) for `smk_` keys. |
 | `SIXTEC_MONITOR_PANEL` | `https://monitor.sixtec.com.br` | Panel where `install` creates the account or logs in. |
 | `SIXTEC_MONITOR_MODE` | `scheduler` | `service` or `scheduler` (written by `install`). |
-| `SIXTEC_MONITOR_INTERVAL` | `60` | Seconds between pushes (service). |
+| `SIXTEC_MONITOR_INTERVAL` | `60` | Seconds between pushes (service). Minimum 10; the panel accepts 12 pushes per minute per key. |
 | `SIXTEC_MONITOR_MAX_TIME` | `3600` | Seconds before the service renews itself. |
 | `SIXTEC_MONITOR_VERSION` | — | Deploy commit. Falls back to `REVISION`, then `.git`. |
-| `SIXTEC_MONITOR_QUEUES` | `default` | Comma-separated queues to watch. |
+| `SIXTEC_MONITOR_QUEUES` | `default` | Comma-separated queues to watch, without spaces: `default,emails`. |
 | `SIXTEC_MONITOR_QUEUE_CONNECTION` | `queue.default` | Queue connection. |
 | `SIXTEC_MONITOR_SCHEDULER_MINUTES` | `1` | How often cron runs `schedule:run`. |
 | `SIXTEC_MONITOR_DISK` | `filesystems.default` | Disk tested by the storage probe (every 5 min). |
-| `SIXTEC_MONITOR_CACHE_STORE` | `cache.default` | Store for metrics, task runs and the scheduler heartbeat. |
+| `SIXTEC_MONITOR_CACHE_STORE` | `cache.default` | Store for metrics, task runs and the scheduler heartbeat. (The Cache probe always tests `cache.default`.) |
 | `SIXTEC_MONITOR_METRICS` | `true` | Business metrics on or off. |
 | `SIXTEC_MONITOR_SERVER` | automatic | Server metrics; on in `service` mode, off in `scheduler` mode (on shared hosting `/proc` shows the whole machine). |
 
@@ -103,6 +136,32 @@ file:
 ```bash
 php artisan vendor:publish --tag=sixtec-monitor-config
 ```
+
+When you override a nested block (`server`, `queues`…), copy the whole block:
+the package default is merged only at the top level.
+
+## Built-in probes
+
+Thresholds are "from this value up" and `null` disables a level.
+
+| Probe | Warning | Critical |
+| --- | --- | --- |
+| **Database** — `select 1` on the default connection | 200 ms | 1000 ms or no connection |
+| **Cache** — put, get, forget on `cache.default` | — | value did not come back |
+| **Queues** — pending jobs (sum of `SIXTEC_MONITOR_QUEUES`) | 500 | 2000 |
+| **Queues** — age of the oldest job (`database` driver only) | 5 min | 15 min |
+| **Failed jobs** in the last hour (`failed_jobs` table) | 1 | 10 |
+| **Horizon** (only if installed) | paused | not running |
+| **Scheduler** — heartbeat age, cron every N min | 2N+1 min | 3N+1 min |
+| **Storage** — write/read/delete on the disk, every 5 min | over 3 s | failed |
+| **CPU** (1 s sample) | 90% | — |
+| **Memory** (MemTotal − MemAvailable) | 85% | 95% |
+| **Disk** (`/`) | 85% | 95% |
+| **Load** (1 min, per core) | 2 | — |
+| **systemd services** that are installed | — | not `active` |
+
+`sync`/`null` queues are `skipped`; a scheduler that never ran is `unknown`.
+Details: [Verificações](https://monitor.sixtec.com.br/docs/verificacoes).
 
 ## Your own probes
 
@@ -142,7 +201,8 @@ Statuses: `ok`, `warning`, `critical`, `skipped` (does not apply) and
 `unknown` (could not be measured — never alerts).
 
 **Keep messages safe.** They leave the server: no DSN, password, token,
-internal host or raw exception text.
+internal host or raw exception text. The same goes for metric tags and for
+the arguments of unnamed scheduled tasks (see below).
 
 ### Without a class: `Monitor::check()`
 
@@ -152,9 +212,18 @@ It may return a `Result`, several, `true` (ok), `false` (critical) or `null`
 
 ```php
 use Sixtec\Monitor\Facades\Monitor;
+use Sixtec\Monitor\Result;
 
 Monitor::check('focus', 'Focus NFe', fn () => Http::timeout(5)->get('https://api.focusnfe.com.br/')->successful());
+
+Monitor::check('banks', 'Banks', fn () => [
+    Result::ok('itau', 'Itaú'),
+    Result::critical('bb', 'Banco do Brasil', 'Return file missing.'),
+]);
 ```
+
+Registering the same key again replaces the previous check. `false` becomes
+"Check failed."; an exception becomes "Failed: <ExceptionClass>.".
 
 ## Business metrics
 
@@ -172,7 +241,9 @@ Monitor::timing('invoice.issue', $milliseconds);               // timing: count,
 $invoice = Monitor::measure('invoice.issue', fn () => $focus->issue($order));  // times the callback
 ```
 
-- **Nothing slows the request:** a metric is a cache write. The agent reads
+- **Nothing slows the request:** a metric is a few cache operations (a
+  counter is two; the first use of a series per process also reads the
+  registry). The agent reads
   the closed minutes when it builds the report and sends them in `metrics`.
 - **Nothing breaks the app:** a metric that cannot be stored is dropped and
   logged once per process. `measure()` lets the callback's own exceptions
@@ -181,15 +252,20 @@ $invoice = Monitor::measure('invoice.issue', fn () => $focus->issue($order));  /
   panel accepts them (up to `metrics.window_minutes`, 60).
 - **Names and tags:** lowercase letters, digits, `.`, `_` and `-`, up to 64
   characters; at most 5 tags, with scalar values. Series past
-  `metrics.max_series` (100) are ignored: never use an id or an e-mail as a
-  tag — that is also personal data leaving the server.
+  `metrics.max_series` (100) are ignored, and the registry is not pruned
+  until the cache is cleared: never use an id or an e-mail as a tag — that is
+  also personal data leaving the server. Invalid names are dropped and logged
+  once.
+- **Only with a key:** without `SIXTEC_MONITOR_KEY` (local, tests) nothing is
+  recorded.
 - **Cache store:** counters are exact on Redis, Memcached and the database
   store. The `file` store can lose concurrent increments, and the `array`
   store records nothing that survives the request. Point
   `SIXTEC_MONITOR_CACHE_STORE` at a shared store if the default is not one.
 
 Alert rules (below X, above Y, zero for N minutes, within business hours) are
-set in the panel, not in code.
+set in the panel, not in code: see
+[Regras de métricas](https://monitor.sixtec.com.br/docs/regras-de-metricas).
 
 ## Scheduled tasks
 
@@ -213,12 +289,18 @@ Each one becomes a component:
 | Just deployed, first due run still ahead | unknown |
 | The app is in maintenance mode | unknown |
 
-- **Grace:** `tasks.grace_minutes` (5), never less than the scheduler interval
-  plus one minute — on shared hosting, cron fires every 15 minutes.
+- **Label:** the `monitored()` name, else `->name()`/`->description()`, else
+  the artisan command with its arguments. The component key is `task_` plus
+  the label in snake case (`erp:sync --full` → `task_erp_sync_full`).
+- **Grace:** by default `tasks.grace_minutes` (5), never less than the
+  scheduler interval plus one minute — on shared hosting, cron fires every 15
+  minutes. A per-task `graceMinutes` replaces that default as given.
 - **Not watched:** tasks restricted to other environments
   (`->environments('production')` on staging), and closures without a name.
 - **`->when()` / `->skip()`:** a run skipped by the app's own condition looks
   like a missed run. Leave those tasks unmarked.
+- **Several servers:** runs are recorded in the agent's cache store; with
+  `onOneServer()` use a shared store so every agent sees them.
 
 ## The report
 
@@ -232,7 +314,7 @@ Each one becomes a component:
   "system": "Lawify",
   "environment": "production",
   "checked_at": "2026-09-26T11:02:13-03:00",
-  "version": { "commit": "a1b2c3d", "agent": "1.1.0", "laravel": "13.9.0", "php": "8.4.25", "mode": "service" },
+  "version": { "commit": "a1b2c3d", "agent": "1.1.2", "laravel": "13.9.0", "php": "8.4.25", "mode": "service" },
   "checks": [
     { "key": "database", "label": "Database", "status": "ok", "message": "SELECT 1 in 3 ms", "latency_ms": 3, "metrics": {} },
     { "key": "queues", "label": "Queues", "status": "warning", "message": "default: 640 · waiting 6 min", "latency_ms": null, "metrics": { "pending": 640, "wait_seconds": 372 } },
@@ -247,18 +329,23 @@ Each one becomes a component:
       { "name": "pix.received", "type": "counter", "tags": { "bank": "itau" }, "points": [] }
     ]
   },
-  "server": { "machine_id": "9f2c…e71a", "hostname": "vps-01", "os": "Ubuntu 24.04 LTS", "cores": 2, "cpu_percent": 12.5, "load": [0.5, 0.4, 0.3], "memory_total_bytes": 4096000000, "memory_used_bytes": 2100000000, "disk_total_bytes": 80000000000, "disk_used_bytes": 31000000000, "services": [{ "name": "nginx", "state": "active" }] }
+  "server": { "machine_id": "9f2c…e71a", "hostname": "vps-01", "os": "Ubuntu 24.04 LTS", "cores": 2, "uptime_seconds": 864000, "cpu_percent": 12.5, "load": [0.5, 0.4, 0.3], "memory_total_bytes": 4096000000, "memory_used_bytes": 2100000000, "swap_total_bytes": 1073741824, "swap_used_bytes": 0, "disk_total_bytes": 80000000000, "disk_used_bytes": 31000000000, "services": [{ "name": "nginx", "state": "active" }] }
 }
 ```
 
 `server` is only sent when server metrics are enabled. `machine_id` lets the
 panel see that several apps run on the same server: it is an HMAC-SHA256 of
 systemd's `/etc/machine-id` (never the raw id), or of the hostname when there
-is none. `metrics` is only sent
-when the app records any; it covers the closed minutes in `[from, to)`, and a
+is none. The hostname itself is sent as is. `metrics` is sent once the app
+has recorded any series; it covers the closed minutes in `[from, to)`, and a
 series with no point there had nothing in those minutes (a counter at zero).
 Both are optional within `sixtec.health/1`: a panel that does not read them
 ignores them.
+
+The panel answers `200 {"state": "ok|warning|critical", "received_at": …}`,
+`404` for an unknown key, `413` above 512 KB (or 64 KB without `metrics`),
+`422` with a readable `error`, and `429` above 12 pushes per minute per key.
+Full contract: [API de envio](https://monitor.sixtec.com.br/docs/api).
 
 ## Security
 
@@ -267,6 +354,22 @@ ignores them.
 - The service runs as the app directory owner, with `NoNewPrivileges=true`.
 - Pushing never throws: a network hiccup is logged locally, and the panel
   flags the silence.
+- Probe and check exceptions are reduced to their class name.
+- The key is stored in plain text in `.env`, like any other secret there:
+  if it leaks, generate a new one in the panel (the old one stops working at
+  once).
+
+## Troubleshooting
+
+| Message | Fix |
+| --- | --- |
+| `SIXTEC_MONITOR_KEY is not set` | Add the key to `.env`; if the config is cached, `php artisan config:cache`. |
+| `Push key rejected…` (404) | The key was regenerated or the environment deleted: generate a key in the panel and update `.env`. Check that `SIXTEC_MONITOR_URL` ends in `/api/v1/health`. |
+| `The panel did not respond.` | Outbound HTTPS blocked: `curl -I https://monitor.sixtec.com.br/up`. |
+| `Too many pushes…` (429) | Service and scheduler both pushing, or several servers sharing a key. One mode, one sender per key. |
+| Scheduler `unknown` | `schedule:run` never ran, or runs with another cache store. |
+
+More: [Problemas comuns](https://monitor.sixtec.com.br/docs/problemas-comuns).
 
 ## Testing
 

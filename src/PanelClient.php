@@ -33,7 +33,7 @@ class PanelClient
         try {
             $response = Http::withToken((string) config('sixtec-monitor.key'))
                 ->acceptJson()
-                ->withUserAgent('sixtec-monitor/'.Report::AGENT_VERSION)
+                ->withUserAgent('sixtec-monitor/'.Report::agentVersion())
                 ->connectTimeout(5)
                 ->timeout(15)
                 ->post($url, $report);
@@ -45,9 +45,10 @@ class PanelClient
 
         if ($response->failed()) {
             $error = match ($response->status()) {
-                404 => 'Push key rejected: check SIXTEC_MONITOR_KEY and that the monitor is set to "Agente por cron" in the panel.',
+                404 => $this->rejectedKey(),
+                413 => 'The report is too large: '.(string) $response->json('error'),
                 422 => 'The panel could not read the report: '.(string) $response->json('error'),
-                429 => 'Too many pushes: the panel accepts 30 per minute.',
+                429 => 'Too many pushes for this key: check that only one agent (the service or the scheduler, on one server) sends with it.',
                 default => "The panel answered HTTP {$response->status()}.",
             };
 
@@ -57,5 +58,15 @@ class PanelClient
         }
 
         return ['sent' => true, 'status' => $response->status(), 'state' => $response->json('state'), 'error' => null];
+    }
+
+    private function rejectedKey(): string
+    {
+        // sxs_ keys belong to the legacy panel at sixtec.com.br.
+        if (str_starts_with((string) config('sixtec-monitor.key'), 'sxs_')) {
+            return 'Push key rejected: check SIXTEC_MONITOR_KEY and that the monitor is set to "Agente por cron" in the panel.';
+        }
+
+        return 'Push key rejected: check that SIXTEC_MONITOR_KEY matches the environment\'s key in the panel (generating a new key there invalidates the old one).';
     }
 }
