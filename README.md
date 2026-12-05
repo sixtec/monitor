@@ -27,7 +27,7 @@ reporting. Without `--key`, it asks:
 
 | Option | For | What happens |
 | --- | --- | --- |
-| **Create account** | first install | Name, work e-mail, company and the panel address (`acme.monitor.sixtec.com.br`), then a 6-digit code sent by e-mail. You leave with the organization, this application (`APP_NAME`), this environment (`APP_ENV`) and the key ready, plus a link to set your password. |
+| **Create account** | first install | Name, work e-mail, company and the panel address (`monitor.sixtec.com.br/acme`), then a 6-digit code sent by e-mail. You leave with the organization, this application (`APP_NAME`), this environment (`APP_ENV`) and the key ready, plus a link to set your password. |
 | **Log in with my account** | a new app or environment of an existing organization | The terminal shows a code; an owner or admin approves it at `monitor.sixtec.com.br/ativar`, choosing the organization and the application. |
 | **I already have a push key** | keys generated in the panel | Paste it (`smk_…`). |
 

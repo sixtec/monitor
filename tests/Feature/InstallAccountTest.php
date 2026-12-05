@@ -55,12 +55,12 @@ class InstallAccountTest extends TestCase
     {
         Http::fake([
             'monitor.test/api/v1/subdomains/acme?*' => Http::response(['available' => false, 'reason' => 'Este endereço já está em uso.']),
-            'monitor.test/api/v1/subdomains/acme-software?*' => Http::response(['available' => true, 'host' => 'acme-software.monitor.test']),
+            'monitor.test/api/v1/subdomains/acme-software?*' => Http::response(['available' => true, 'host' => 'monitor.test/acme-software']),
             'monitor.test/api/v1/signup' => Http::response(['signup_id' => '01J', 'expires_in' => 600], 202),
             'monitor.test/api/v1/signup/01J/verify' => Http::sequence()
                 ->push(['error' => 'Código incorreto. Restam 4 tentativa(s).'], 422)
                 ->push([
-                    'organization' => ['name' => 'Acme Software', 'slug' => 'acme-software', 'url' => 'https://acme-software.monitor.test'],
+                    'organization' => ['name' => 'Acme Software', 'slug' => 'acme-software', 'url' => 'https://monitor.test/acme-software'],
                     'application' => ['name' => 'Lawify'],
                     'environment' => ['name' => 'testing'],
                     'ingest_url' => 'https://monitor.test/api/v1/health',
@@ -75,16 +75,16 @@ class InstallAccountTest extends TestCase
             ->expectsQuestion('Your name', 'Ana Souza')
             ->expectsQuestion('Work e-mail', 'ana@acme.com.br')
             ->expectsQuestion('Company name', 'Acme Software')
-            ->expectsQuestion('Address of your panel (subdomain)', 'acme')
+            ->expectsQuestion('Address of your panel (e.g. acme)', 'acme')
             ->expectsOutputToContain('Este endereço já está em uso.')
-            ->expectsQuestion('Address of your panel (subdomain)', 'acme-software')
-            ->expectsOutputToContain('acme-software.monitor.test is available.')
+            ->expectsQuestion('Address of your panel (e.g. acme)', 'acme-software')
+            ->expectsOutputToContain('monitor.test/acme-software is available.')
             ->expectsConfirmation('Do you accept the Terms of Use and the Privacy Policy?', 'yes')
             ->expectsOutputToContain('We sent a 6-digit code to ana@acme.com.br. It is valid for 10 minutes.')
             ->expectsQuestion('Code from the e-mail', '000000')
             ->expectsOutputToContain('Código incorreto')
             ->expectsQuestion('Code from the e-mail', '482913')
-            ->expectsOutputToContain('Account created: https://acme-software.monitor.test')
+            ->expectsOutputToContain('Account created: https://monitor.test/acme-software')
             ->expectsOutputToContain('Set your password (link valid for 24 h): https://monitor.test/acesso/01J')
             ->expectsOutputToContain('Test report accepted')
             ->assertSuccessful();
@@ -108,14 +108,14 @@ class InstallAccountTest extends TestCase
 
     public function test_refusing_the_terms_creates_nothing(): void
     {
-        Http::fake(['monitor.test/api/v1/subdomains/*' => Http::response(['available' => true, 'host' => 'acme.monitor.test'])]);
+        Http::fake(['monitor.test/api/v1/subdomains/*' => Http::response(['available' => true, 'host' => 'monitor.test/acme'])]);
 
         $this->artisan('sixtec:monitor:install --mode=scheduler')
             ->expectsChoice('Do you have a Sixtec Monitor account?', 'Create account', ['Create account', 'Log in with my account', 'I already have a push key'])
             ->expectsQuestion('Your name', 'Ana')
             ->expectsQuestion('Work e-mail', 'ana@acme.com.br')
             ->expectsQuestion('Company name', 'Acme')
-            ->expectsQuestion('Address of your panel (subdomain)', 'acme')
+            ->expectsQuestion('Address of your panel (e.g. acme)', 'acme')
             ->expectsConfirmation('Do you accept the Terms of Use and the Privacy Policy?', 'no')
             ->assertFailed();
 
@@ -139,7 +139,7 @@ class InstallAccountTest extends TestCase
                 ->push(['status' => 'pending'], 202)
                 ->push([
                     'status' => 'approved',
-                    'organization' => ['name' => 'Acme', 'url' => 'https://acme.monitor.test'],
+                    'organization' => ['name' => 'Acme', 'url' => 'https://monitor.test/acme'],
                     'application' => ['name' => 'Lawify'],
                     'environment' => ['name' => 'testing', 'created' => true],
                     'ingest_url' => 'https://monitor.test/api/v1/health',
@@ -151,7 +151,7 @@ class InstallAccountTest extends TestCase
         $this->artisan('sixtec:monitor:install --mode=scheduler')
             ->expectsChoice('Do you have a Sixtec Monitor account?', 'Log in with my account', ['Create account', 'Log in with my account', 'I already have a push key'])
             ->expectsOutputToContain('Open https://monitor.test/ativar and enter the code')
-            ->expectsOutputToContain('Organization Acme (https://acme.monitor.test)')
+            ->expectsOutputToContain('Organization Acme (https://monitor.test/acme)')
             ->expectsOutputToContain('Application Lawify · environment testing (new)')
             ->assertSuccessful();
 

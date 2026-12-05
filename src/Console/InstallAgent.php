@@ -245,7 +245,7 @@ class InstallAgent extends Command
     private function askSubdomain(PanelAccount $account, string $suggestion, string $email): ?string
     {
         for ($tries = 5; $tries > 0; $tries--) {
-            $slug = Str::lower(trim((string) $this->ask('Address of your panel (subdomain)', $suggestion !== '' ? $suggestion : null)));
+            $slug = Str::lower(trim((string) $this->ask('Address of your panel (e.g. acme)', $suggestion !== '' ? $suggestion : null)));
             $check = $account->subdomain($slug, $email);
 
             if ($check['status'] === 0) {
