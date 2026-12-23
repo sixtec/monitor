@@ -151,7 +151,7 @@ return [
         'connection' => env('SIXTEC_MONITOR_QUEUE_CONNECTION'),
         'names' => array_values(array_filter(array_map('trim', explode(',', (string) env('SIXTEC_MONITOR_QUEUES', 'default'))))),
         'pending' => ['warning' => 500, 'critical' => 2000],
-        // Age of the oldest waiting job, in seconds (database queue).
+        // Age of the oldest waiting job, in seconds (database and Redis queues).
         'wait_seconds' => ['warning' => 300, 'critical' => 900],
         // Failed jobs in the last hour.
         'failed_per_hour' => ['warning' => 1, 'critical' => 10],

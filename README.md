@@ -171,7 +171,7 @@ Thresholds are "from this value up" and `null` disables a level.
 | **Database** — `select 1` on the default connection | 200 ms | 1000 ms or no connection |
 | **Cache** — put, get, forget on `cache.default` | — | value did not come back |
 | **Queues** — pending jobs (sum of `SIXTEC_MONITOR_QUEUES`) | 500 | 2000 |
-| **Queues** — age of the oldest job (`database` driver only) | 5 min | 15 min |
+| **Queues** — how long the oldest job has been waiting (`database` and `redis` drivers; not Redis Cluster) | 5 min | 15 min |
 | **Failed jobs** in the last hour (`failed_jobs` table) | 1 | 10 |
 | **Horizon** (only if installed) | paused | not running |
 | **Scheduler** — heartbeat age, cron every N min | 2N+1 min | 3N+1 min |
