@@ -4,6 +4,7 @@ namespace Sixtec\Monitor\Console;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Sixtec\Monitor\Events\EventSender;
 use Sixtec\Monitor\PanelClient;
 use Sixtec\Monitor\Report;
 use Throwable;
@@ -24,7 +25,7 @@ class RunAgent extends Command
 
     private bool $stop = false;
 
-    public function handle(Report $report, PanelClient $panel): int
+    public function handle(Report $report, PanelClient $panel, EventSender $events): int
     {
         if (! $panel->configured()) {
             $this->error('SIXTEC_MONITOR_KEY is not set. Run php artisan sixtec:monitor:install.');
@@ -53,6 +54,8 @@ class RunAgent extends Command
             } catch (Throwable $error) {
                 $this->line(now()->format('H:i:s').' failed to build the report: '.class_basename($error));
             }
+
+            $events->send();
 
             $this->disconnectDatabases();
 

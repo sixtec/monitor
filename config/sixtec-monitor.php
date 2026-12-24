@@ -197,4 +197,50 @@ return [
         ],
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Errors, traces and logs
+    |--------------------------------------------------------------------------
+    |
+    | Off by default: they leave the server with more detail than the health
+    | report. Personal data and secrets are masked here, before being written
+    | (request bodies, headers, cookies, IPs, query strings and SQL values
+    | never go). Requires a key of the current panel (smk_).
+    |
+    | Events wait in `path` (default: storage/framework/sixtec-monitor) and go
+    | with the next push. The web server and the agent must both be able to
+    | write there. Above `max_spool_mb`, new events are dropped.
+    |
+    */
+
+    'events' => [
+        'enabled' => env('SIXTEC_MONITOR_EVENTS', false),
+        // Default: the panel URL with /events in place of /health.
+        'url' => env('SIXTEC_MONITOR_EVENTS_URL'),
+        'path' => env('SIXTEC_MONITOR_EVENTS_PATH'),
+        'max_spool_mb' => (int) env('SIXTEC_MONITOR_EVENTS_MAX_MB', 20),
+    ],
+
+    'errors' => [
+        'enabled' => env('SIXTEC_MONITOR_ERRORS', true),
+        // Lines of the app's code around each frame (0 = none).
+        'source_lines' => (int) env('SIXTEC_MONITOR_SOURCE_LINES', 5),
+    ],
+
+    'traces' => [
+        'enabled' => env('SIXTEC_MONITOR_TRACES', true),
+        // Share of requests, jobs and commands kept. Failed ones and those
+        // slower than `slow_ms` are always kept.
+        'sample_rate' => (float) env('SIXTEC_MONITOR_TRACES_RATE', 0.1),
+        'slow_ms' => (int) env('SIXTEC_MONITOR_TRACES_SLOW_MS', 2000),
+        'max_spans' => 200,
+        // Route patterns and commands left out.
+        'ignore' => ['up'],
+    ],
+
+    'logs' => [
+        'enabled' => env('SIXTEC_MONITOR_LOGS', true),
+        'level' => env('SIXTEC_MONITOR_LOG_LEVEL', 'warning'),
+    ],
+
 ];

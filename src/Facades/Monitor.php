@@ -12,6 +12,9 @@ use Illuminate\Support\Facades\Facade;
  * @method static void gauge(string $name, int|float $value, array<string, string|int|bool> $tags = [])
  * @method static void timing(string $name, float $milliseconds, array<string, string|int|bool> $tags = [])
  * @method static mixed measure(string $name, \Closure $callback, array<string, string|int|bool> $tags = [])
+ * @method static void context(\Closure $callback)
+ * @method static void beforeSend(\Closure $callback)
+ * @method static void captureException(\Throwable $error)
  *
  * @see \Sixtec\Monitor\Monitor
  */
