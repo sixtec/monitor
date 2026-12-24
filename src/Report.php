@@ -30,7 +30,7 @@ class Report
     public const CONTRACT = 'sixtec.health/1';
 
     /** Fallback when Composer does not know the installed version (a dev checkout). */
-    public const AGENT_VERSION = '1.3.0';
+    public const AGENT_VERSION = '1.4.0';
 
     /**
      * The installed version of this package ("1.3.0" for the tag v1.3.0), so
@@ -83,7 +83,7 @@ class Report
             'environment' => (string) app()->environment(),
             'checked_at' => now()->toIso8601String(),
             'version' => array_filter([
-                'commit' => $this->commit(),
+                'commit' => $this->version(),
                 'agent' => self::agentVersion(),
                 'laravel' => app()->version(),
                 'php' => PHP_VERSION,
@@ -147,7 +147,7 @@ class Report
     }
 
     /** Deploy commit: config, REVISION file or the app's .git. */
-    private function commit(): ?string
+    public function version(): ?string
     {
         $configured = config('sixtec-monitor.version');
 

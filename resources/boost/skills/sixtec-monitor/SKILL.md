@@ -210,6 +210,7 @@ writes it, the URL and the mode.
 | `SIXTEC_MONITOR_QUEUES` | `default` | Comma-separated queues to watch: `default,emails`. |
 | `SIXTEC_MONITOR_CACHE_STORE` | `cache.default` | Store for metrics, task runs and the scheduler heartbeat. Must be shared across servers. |
 | `SIXTEC_MONITOR_METRICS` | `true` | Business metrics on or off. |
+| `SIXTEC_MONITOR_EVENTS` | `false` | Errors, traces and logs. Set who was using the app with `Monitor::context()`. |
 | `SIXTEC_MONITOR_SERVER` | automatic | Server metrics; on in service mode. |
 
 Thresholds of the built-in probes and the watched systemd services are in

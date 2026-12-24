@@ -324,6 +324,44 @@ Each one becomes a component:
 - **Several servers:** runs are recorded in the agent's cache store; with
   `onOneServer()` use a shared store so every agent sees them.
 
+## Errors, traces and logs
+
+Off by default. With a key of the current panel (`smk_…`), turn them on:
+
+```dotenv
+SIXTEC_MONITOR_EVENTS=true
+```
+
+| | What is recorded | When |
+| --- | --- | --- |
+| **Errors** | class, masked message, frames (no arguments), code around the app's lines | every exception the app reports; `dontReport` is respected |
+| **Traces** | duration, queries and outgoing HTTP calls of a request, job or command | failed, slower than `SIXTEC_MONITOR_TRACES_SLOW_MS` (2000), or sampled (`SIXTEC_MONITOR_TRACES_RATE`, 0.1) |
+| **Logs** | level, masked message and context | `SIXTEC_MONITOR_LOG_LEVEL` (`warning`) and above, except PHP deprecation notices |
+
+Each one carries the deploy version and the trace it belongs to. Tell the agent
+who was using the app, in a service provider:
+
+```php
+Monitor::context(fn () => [
+    'tenant' => tenant()?->slug,         // the customer company
+    'user' => auth()->id(),              // an id, never a name
+    'tags' => ['role' => auth()->user()?->role],
+]);
+
+Monitor::beforeSend(fn (array $event) => $event);  // change it, or null to drop
+Monitor::captureException($error);                 // an exception you handled
+```
+
+Events are written to `storage/framework/sixtec-monitor` after the response is
+sent and go with the next push, so an error is recorded even when the database
+or Redis is down, and a panel outage does not slow the app. The web server and
+the agent must both be able to write to that folder.
+
+Request bodies, headers, cookies, IPs, query strings and SQL values never leave
+the server. E-mails, CPF, CNPJ, long numbers, tokens and sensitive keys are
+masked. A person's name written in a free-text log message cannot be
+recognised: do not write one there.
+
 ## The report
 
 `POST` to the panel with `Authorization: Bearer <key>`, contract
@@ -336,7 +374,7 @@ Each one becomes a component:
   "system": "Lawify",
   "environment": "production",
   "checked_at": "2026-09-26T11:02:13-03:00",
-  "version": { "commit": "a1b2c3d", "agent": "1.3.0", "laravel": "13.9.0", "php": "8.4.25", "mode": "service" },
+  "version": { "commit": "a1b2c3d", "agent": "1.4.0", "laravel": "13.9.0", "php": "8.4.25", "mode": "service" },
   "checks": [
     { "key": "database", "label": "Database", "status": "ok", "message": "SELECT 1 in 3 ms", "latency_ms": 3, "metrics": {} },
     { "key": "queues", "label": "Queues", "status": "warning", "message": "default: 640 · waiting 6 min", "latency_ms": null, "metrics": { "pending": 640, "wait_seconds": 372 } },

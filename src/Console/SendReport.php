@@ -3,6 +3,7 @@
 namespace Sixtec\Monitor\Console;
 
 use Illuminate\Console\Command;
+use Sixtec\Monitor\Events\EventSender;
 use Sixtec\Monitor\PanelClient;
 use Sixtec\Monitor\Report;
 
@@ -19,7 +20,7 @@ class SendReport extends Command
 
     protected $description = 'Build the health report and send it to the Sixtec monitor panel';
 
-    public function handle(Report $report, PanelClient $panel): int
+    public function handle(Report $report, PanelClient $panel, EventSender $events): int
     {
         $data = $report->build();
 
@@ -51,6 +52,8 @@ class SendReport extends Command
             $report->delivered($data);
         }
 
+        $delivered = $events->send();
+
         if ($this->option('scheduled')) {
             return self::SUCCESS;
         }
@@ -62,6 +65,8 @@ class SendReport extends Command
         }
 
         $this->info('Report sent. Panel state: '.($result['state'] ?? $data['status']).'.');
+
+        $delivered > 0 && $this->info("Events sent: {$delivered}.");
 
         return self::SUCCESS;
     }

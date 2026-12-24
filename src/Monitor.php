@@ -7,6 +7,7 @@ use Illuminate\Console\Scheduling\Event;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Sixtec\Monitor\Events\Recorder;
 use Throwable;
 
 /**
@@ -26,7 +27,7 @@ class Monitor
     /** @var array<string, array{label: string, event: Event, grace: ?int}> */
     private array $tasks = [];
 
-    public function __construct(private Metrics $metrics) {}
+    public function __construct(private Metrics $metrics, private Recorder $recorder) {}
 
     /**
      * The package's own state (metrics, task runs, scheduler heartbeat):
@@ -54,6 +55,35 @@ class Monitor
     public function check(string $key, string $label, Closure $callback): void
     {
         $this->checks[$key] = ['label' => $label, 'callback' => $callback];
+    }
+
+    /**
+     * Who was using the app when an error, trace or log was recorded:
+     * `tenant` (the customer company), `user` (an id, never a name) and
+     * `tags`. Runs only when there is something to record.
+     *
+     * @param  Closure(): array{tenant?: string|int|null, user?: string|int|null, tags?: array<string, string|int|bool|null>}  $callback
+     */
+    public function context(Closure $callback): void
+    {
+        $this->recorder->contextUsing($callback);
+    }
+
+    /**
+     * Last look at an event before it is recorded: return it changed, or
+     * null to drop it.
+     *
+     * @param  Closure(array<string, mixed>): (array<string, mixed>|null)  $callback
+     */
+    public function beforeSend(Closure $callback): void
+    {
+        $this->recorder->filterUsing($callback);
+    }
+
+    /** Records an exception the app caught and handled. */
+    public function captureException(Throwable $error): void
+    {
+        $this->recorder->error($error);
     }
 
     /** Counts something that happened (an order, a payment received). */

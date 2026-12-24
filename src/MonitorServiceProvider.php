@@ -9,6 +9,9 @@ use Sixtec\Monitor\Console\InstallAgent;
 use Sixtec\Monitor\Console\InstallSkills;
 use Sixtec\Monitor\Console\RunAgent;
 use Sixtec\Monitor\Console\SendReport;
+use Sixtec\Monitor\Events\Listeners;
+use Sixtec\Monitor\Events\Recorder;
+use Sixtec\Monitor\Events\Spool;
 use Sixtec\Monitor\Server\ServerCollector;
 
 /**
@@ -27,6 +30,8 @@ class MonitorServiceProvider extends ServiceProvider
 
         $this->app->singleton(ServerCollector::class, fn (): ServerCollector => new ServerCollector);
         $this->app->singleton(Metrics::class);
+        $this->app->singleton(Spool::class);
+        $this->app->singleton(Recorder::class);
         $this->app->singleton(Monitor::class);
     }
 
@@ -43,6 +48,11 @@ class MonitorServiceProvider extends ServiceProvider
 
             return $this;
         });
+
+        // Errors, traces and logs: off until SIXTEC_MONITOR_EVENTS=true.
+        if (Recorder::enabled()) {
+            $this->app->make(Listeners::class)->register($this->app->make('events'));
+        }
 
         if (! $this->app->runningInConsole()) {
             return;
